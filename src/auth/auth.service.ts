@@ -26,7 +26,6 @@ export class AuthService {
 
   async register(registerDto: RegisterDto) { 
 
-    console.log(registerDto)
     
     const { email, name } = registerDto;
     const emailLower = email.toLowerCase().trim();
@@ -43,7 +42,7 @@ export class AuthService {
       existingUser.name = name.trim();
       existingUser.password = registerDto.password;
       existingUser.phone = registerDto.phone || '';
-      existingUser.role = registerDto.role || 'EXPERT';
+      existingUser.role = registerDto.role || 'Student';
       user = await this.usersService.updateUser(existingUser);
 
     } else {

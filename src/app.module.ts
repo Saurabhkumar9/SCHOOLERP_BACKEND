@@ -5,6 +5,10 @@ import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './user/user.module';
 import { OtpModule } from './otp/otp.module';
 import { EmailModule } from './email/email.module';
+import { SchoolController } from './school/school.controller';
+import { SchoolModule } from './school/school.module';
+import { ClassController } from './class/class.controller';
+import { ClassModule } from './class/class.module';
 
 
 @Module({
@@ -30,7 +34,10 @@ import { EmailModule } from './email/email.module';
     UsersModule,
     OtpModule,
     EmailModule,
+    SchoolModule,
+    ClassModule,
 
   ],
+  controllers: [SchoolController, ClassController],
 })
 export class AppModule { }
