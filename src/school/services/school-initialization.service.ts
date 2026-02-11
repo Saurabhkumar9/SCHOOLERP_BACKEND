@@ -5,6 +5,7 @@ import { Repository } from 'typeorm';
 import { School } from '../entity/school.entity';
 import { ClassEntity } from '../../class/entity/class.entity';
 import { User } from '../../user/entities/user.entity';
+import { AcademicSessionService } from '../../academic/services/academic-session.service'; // NEW IMPORT
 
 @Injectable()
 export class SchoolInitializationService {
@@ -15,13 +16,14 @@ export class SchoolInitializationService {
     private readonly schoolRepository: Repository<School>,
     @InjectRepository(ClassEntity)
     private readonly classRepository: Repository<ClassEntity>,
-  ) {}
+    private readonly academicSessionService: AcademicSessionService, // NEW DEPENDENCY
+  ) { }
 
   async createDefaultSchoolForUser(user: User): Promise<School> {
     try {
       // Generate unique school code
       const schoolCode = this.generateSchoolCode(user.name);
-      
+
       // Create school with user as owner
       const school = this.schoolRepository.create({
         name: `${user.name}'s School`,
@@ -47,10 +49,13 @@ export class SchoolInitializationService {
       });
 
       const savedSchool = await this.schoolRepository.save(school);
-      
+
       // Create default classes from Nursery to 12
       await this.createDefaultClasses(savedSchool);
-      
+
+      // Create initial academic session - NEW FUNCTIONALITY
+      await this.createInitialAcademicSession(savedSchool.id);
+
       this.logger.log(`Default school created for user: ${user.email} (School Code: ${schoolCode})`);
       return savedSchool;
     } catch (error) {
@@ -81,7 +86,7 @@ export class SchoolInitializationService {
       ];
 
       // Create class entities
-      const classEntities = defaultClasses.map(classData => 
+      const classEntities = defaultClasses.map(classData =>
         this.classRepository.create({
           name: classData.name,
           displayOrder: classData.displayOrder,
@@ -91,7 +96,7 @@ export class SchoolInitializationService {
 
       // Save all classes
       const savedClasses = await this.classRepository.save(classEntities);
-      
+
       this.logger.log(`Created ${savedClasses.length} default classes for school: ${school.code}`);
       return savedClasses;
     } catch (error) {
@@ -101,9 +106,29 @@ export class SchoolInitializationService {
     }
   }
 
+  /**
+   * NEW METHOD: Create initial academic session for school
+   * This method is called after school creation to auto-create the first academic session
+   */
+  private async createInitialAcademicSession(schoolId: string): Promise<void> {
+    try {
+      // Call the academic session service to create initial session
+      const session = await this.academicSessionService.createInitialSessionForSchool(schoolId);
+
+      // Update the current session flag
+      await this.academicSessionService.updateCurrentSession(schoolId);
+
+      this.logger.log(`Created initial academic session: ${session.name} for school ID: ${schoolId}`);
+    } catch (error) {
+      this.logger.error(`Failed to create academic session for school ${schoolId}:`, error);
+      // Don't throw error - session creation failure shouldn't break school creation
+      // School admin can create session manually later
+    }
+  }
+
   async addClassToSchool(schoolId: string, className: string, displayOrder?: number): Promise<ClassEntity> {
     const school = await this.schoolRepository.findOne({ where: { id: schoolId } });
-    
+
     if (!school) {
       throw new Error(`School with ID ${schoolId} not found`);
     }
@@ -128,16 +153,16 @@ export class SchoolInitializationService {
   private generateSchoolCode(name: string): string {
     // Clean name - remove non-alphabetic characters
     const cleanName = name.replace(/[^a-zA-Z]/g, '');
-    
+
     // Get first 3 letters (pad with 'X' if shorter)
     const prefix = cleanName.substring(0, 3).toUpperCase().padEnd(3, 'X');
-    
+
     // Add random 4-digit number
     const randomNum = Math.floor(1000 + Math.random() * 9000);
-    
+
     // Add current year suffix
     const yearSuffix = new Date().getFullYear().toString().slice(-2);
-    
+
     return `${prefix}${randomNum}${yearSuffix}`;
   }
 }

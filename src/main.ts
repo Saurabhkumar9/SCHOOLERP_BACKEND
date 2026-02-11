@@ -6,6 +6,8 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
+
+
   const config = new DocumentBuilder()
     .setTitle('School ERP API')
     .setDescription(`
@@ -13,11 +15,11 @@ async function bootstrap() {
 
 This API powers the **School ERP system**, providing secure and scalable endpoints for:
 
-- 👨‍🎓 Student management
-- 👩‍🏫 Teacher & staff management
-- 🏫 Classes, subjects, and attendance
-- 📝 Exams, results, and reports
-- 🔐 Authentication & role-based access
+-  Student management
+-  Teacher & staff management
+- Classes, subjects, and attendance
+-  Exams, results, and reports
+-  Authentication & role-based access
 
 ### Authentication
 Most endpoints require **JWT Bearer Authentication**.

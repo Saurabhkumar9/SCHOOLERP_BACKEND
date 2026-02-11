@@ -30,9 +30,10 @@ import { SchoolResponseDto } from './dto/school-response.dto';
 import { ClassEntity } from '../class/entity/class.entity';
 
 @ApiTags('schools')
-@ApiBearerAuth()
-@Controller('schools')
+@ApiBearerAuth('access-token') 
 @UseGuards(JwtAuthGuard)
+@Controller('schools')
+
 export class SchoolController {
   constructor(private readonly schoolService: SchoolService) {}
 

@@ -1,5 +1,4 @@
-// src/school/services/school.service.ts
-// src/school/services/school.service.ts
+
 import { Injectable, NotFoundException, Logger, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -10,10 +9,12 @@ import { CreateSchoolDto } from '../dto/create-school.dto';
 import { UpdateSchoolDto } from '../dto/update-school.dto';
 import { SchoolResponseDto } from '../dto/school-response.dto';
 import { SchoolInitializationService } from './school-initialization.service';
+// Add this import at the top (with other imports)
+import { AcademicSessionService } from '../../academic/services/academic-session.service';
 
 @Injectable()
 export class SchoolService {
- private readonly logger = new Logger(SchoolService.name);
+  private readonly logger = new Logger(SchoolService.name);
 
   constructor(
     @InjectRepository(School)
@@ -21,7 +22,8 @@ export class SchoolService {
     @InjectRepository(ClassEntity)
     private readonly classRepository: Repository<ClassEntity>,
     private readonly schoolInitializationService: SchoolInitializationService,
-  ) {}
+    private readonly academicSessionService: AcademicSessionService,
+  ) { }
 
   async createSchool(user: User, createSchoolDto: CreateSchoolDto): Promise<SchoolResponseDto> {
     try {
@@ -35,7 +37,7 @@ export class SchoolService {
       }
 
       const schoolCode = this.generateSchoolCode(createSchoolDto.name);
-      
+
       const school = this.schoolRepository.create({
         ...createSchoolDto,
         code: schoolCode,
@@ -44,10 +46,15 @@ export class SchoolService {
       });
 
       const savedSchool = await this.schoolRepository.save(school);
-      
+
       // Create default classes for the new school
       await this.schoolInitializationService.createDefaultClasses(savedSchool);
-      
+
+      // NEW: Add this single line to create academic session
+      await this.academicSessionService.createInitialSessionForSchool(savedSchool.id);
+
+
+
       return this.mapToResponseDto(savedSchool);
     } catch (error) {
       this.logger.error(`Failed to create school for user ${user.email}:`, error);
@@ -79,7 +86,7 @@ export class SchoolService {
 
   async getSchoolClasses(id: string): Promise<ClassEntity[]> {
     const school = await this.schoolRepository.findOne({ where: { id } });
-    
+
     if (!school) {
       throw new NotFoundException(`School with ID ${id} not found`);
     }
@@ -103,13 +110,13 @@ export class SchoolService {
 
     Object.assign(school, updateSchoolDto);
     const updatedSchool = await this.schoolRepository.save(school);
-    
+
     return this.mapToResponseDto(updatedSchool);
   }
 
   async deleteSchool(id: string): Promise<void> {
     const result = await this.schoolRepository.delete(id);
-    
+
     if (result.affected === 0) {
       throw new NotFoundException(`School with ID ${id} not found`);
     }
@@ -130,88 +137,88 @@ export class SchoolService {
 
   // Add these methods to your SchoolService class
 
-async findSchoolsByUser(userId: string, status?: string): Promise<SchoolResponseDto[]> {
-  try {
-    const query = this.schoolRepository.createQueryBuilder('school')
-      .leftJoinAndSelect('school.owner', 'owner')
-      .where('owner.id = :userId', { userId });
+  async findSchoolsByUser(userId: string, status?: string): Promise<SchoolResponseDto[]> {
+    try {
+      const query = this.schoolRepository.createQueryBuilder('school')
+        .leftJoinAndSelect('school.owner', 'owner')
+        .where('owner.id = :userId', { userId });
 
-    if (status) {
-      query.andWhere('school.status = :status', { status });
+      if (status) {
+        query.andWhere('school.status = :status', { status });
+      }
+
+      const schools = await query.orderBy('school.createdAt', 'DESC').getMany();
+
+      return schools.map(school => this.mapToResponseDto(school));
+    } catch (error) {
+      this.logger.error(`Failed to fetch schools for user ${userId}:`, error);
+      throw error;
+    }
+  }
+
+  async findSchoolById(id: string): Promise<SchoolResponseDto> {
+    const school = await this.schoolRepository.findOne({
+      where: { id },
+      relations: ['owner'],
+    });
+
+    if (!school) {
+      throw new NotFoundException(`School with ID ${id} not found`);
     }
 
-    const schools = await query.orderBy('school.createdAt', 'DESC').getMany();
-    
-    return schools.map(school => this.mapToResponseDto(school));
-  } catch (error) {
-    this.logger.error(`Failed to fetch schools for user ${userId}:`, error);
-    throw error;
-  }
-}
-
-async findSchoolById(id: string): Promise<SchoolResponseDto> {
-  const school = await this.schoolRepository.findOne({
-    where: { id },
-    relations: ['owner'],
-  });
-
-  if (!school) {
-    throw new NotFoundException(`School with ID ${id} not found`);
+    return this.mapToResponseDto(school);
   }
 
-  return this.mapToResponseDto(school);
-}
+  // Optional: If you want to get all schools (for admin users)
+  async findAllSchools(status?: string): Promise<SchoolResponseDto[]> {
+    try {
+      const query = this.schoolRepository.createQueryBuilder('school')
+        .leftJoinAndSelect('school.owner', 'owner');
 
-// Optional: If you want to get all schools (for admin users)
-async findAllSchools(status?: string): Promise<SchoolResponseDto[]> {
-  try {
-    const query = this.schoolRepository.createQueryBuilder('school')
-      .leftJoinAndSelect('school.owner', 'owner');
+      if (status) {
+        query.where('school.status = :status', { status });
+      }
 
-    if (status) {
-      query.where('school.status = :status', { status });
+      const schools = await query.orderBy('school.createdAt', 'DESC').getMany();
+
+      return schools.map(school => this.mapToResponseDto(school));
+    } catch (error) {
+      this.logger.error('Failed to fetch all schools:', error);
+      throw error;
     }
-
-    const schools = await query.orderBy('school.createdAt', 'DESC').getMany();
-    
-    return schools.map(school => this.mapToResponseDto(school));
-  } catch (error) {
-    this.logger.error('Failed to fetch all schools:', error);
-    throw error;
   }
-}
 
-// Optional: Get schools with pagination
-async findSchoolsWithPagination(
-  page: number = 1,
-  limit: number = 10,
-  status?: string,
-): Promise<{ data: SchoolResponseDto[]; total: number; page: number; limit: number }> {
-  try {
-    const query = this.schoolRepository.createQueryBuilder('school')
-      .leftJoinAndSelect('school.owner', 'owner');
+  // Optional: Get schools with pagination
+  async findSchoolsWithPagination(
+    page: number = 1,
+    limit: number = 10,
+    status?: string,
+  ): Promise<{ data: SchoolResponseDto[]; total: number; page: number; limit: number }> {
+    try {
+      const query = this.schoolRepository.createQueryBuilder('school')
+        .leftJoinAndSelect('school.owner', 'owner');
 
-    if (status) {
-      query.where('school.status = :status', { status });
+      if (status) {
+        query.where('school.status = :status', { status });
+      }
+
+      const [schools, total] = await query
+        .orderBy('school.createdAt', 'DESC')
+        .skip((page - 1) * limit)
+        .take(limit)
+        .getManyAndCount();
+
+      return {
+        data: schools.map(school => this.mapToResponseDto(school)),
+        total,
+        page,
+        limit,
+      };
+    } catch (error) {
+      this.logger.error('Failed to fetch schools with pagination:', error);
+      throw error;
     }
-
-    const [schools, total] = await query
-      .orderBy('school.createdAt', 'DESC')
-      .skip((page - 1) * limit)
-      .take(limit)
-      .getManyAndCount();
-    
-    return {
-      data: schools.map(school => this.mapToResponseDto(school)),
-      total,
-      page,
-      limit,
-    };
-  } catch (error) {
-    this.logger.error('Failed to fetch schools with pagination:', error);
-    throw error;
   }
-}
 
   private generateSchoolCode(name: string): string {
     const prefix = name
@@ -219,10 +226,10 @@ async findSchoolsWithPagination(
       .substring(0, 3)
       .toUpperCase()
       .padEnd(3, 'X');
-    
+
     const randomNum = Math.floor(1000 + Math.random() * 9000);
     const yearSuffix = new Date().getFullYear().toString().slice(-2);
-    
+
     return `${prefix}${randomNum}${yearSuffix}`;
   }
 
