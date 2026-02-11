@@ -9,6 +9,11 @@ import { SchoolController } from './school/school.controller';
 import { SchoolModule } from './school/school.module';
 import { ClassController } from './class/class.controller';
 import { ClassModule } from './class/class.module';
+import { AcademicSessionController } from './academic/academic.controller';
+import { AcademicModule } from './academic/academic.module';
+import { FeeStructuresModule } from './fee-structures/fee-structures.module';
+import { FeeStructuresService } from './fee-structures/fee-structures.service';
+
 
 
 @Module({
@@ -36,8 +41,12 @@ import { ClassModule } from './class/class.module';
     EmailModule,
     SchoolModule,
     ClassModule,
+    AcademicModule,
+    FeeStructuresModule,
+   
 
   ],
-  controllers: [SchoolController, ClassController],
+  controllers: [SchoolController, ClassController, AcademicSessionController],
+  providers: [FeeStructuresService],
 })
 export class AppModule { }
