@@ -8,10 +8,10 @@ import {
   Delete, 
   Query, 
   HttpStatus,
-  ParseIntPipe,
   DefaultValuePipe,
-  BadRequestException,
   UseGuards,
+  ParseBoolPipe,
+  ParseUUIDPipe
 } from '@nestjs/common';
 import { 
   ApiTags, 
@@ -21,7 +21,8 @@ import {
   ApiQuery, 
   ApiCreatedResponse,
   ApiOkResponse,
-  ApiNoContentResponse,ApiBearerAuth,
+  ApiNoContentResponse,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 import { FeeStructuresService } from './fee-structures.service';
 import { CreateFeeStructureDto } from './dto/create-fee-structure.dto';
@@ -33,7 +34,7 @@ import { PaginatedResponseDto } from '../common/dto/paginated-response.dto';
 
 @ApiTags('Fee Structures')
 @Controller('fee-structures')
-@ApiBearerAuth('access-token') 
+@ApiBearerAuth('access-token')
 @UseGuards(JwtAuthGuard)
 export class FeeStructuresController {
   constructor(private readonly feeStructuresService: FeeStructuresService) {}
@@ -86,20 +87,20 @@ export class FeeStructuresController {
   @ApiQuery({ 
     name: 'school_id', 
     required: false, 
-    type: Number,
-    description: 'Filter by school ID' 
+    type: String,
+    description: 'Filter by school ID (UUID)' 
   })
   @ApiQuery({ 
     name: 'session_id', 
     required: false, 
-    type: Number,
-    description: 'Filter by academic session ID' 
+    type: String,
+    description: 'Filter by academic session ID (UUID)' 
   })
   @ApiQuery({ 
     name: 'class_id', 
     required: false, 
-    type: Number,
-    description: 'Filter by class ID' 
+    type: String,
+    description: 'Filter by class ID (UUID)' 
   })
   @ApiQuery({ 
     name: 'is_active', 
@@ -109,17 +110,17 @@ export class FeeStructuresController {
   })
   async findAll(
     @Query() paginationDto: PaginationDto,
-    @Query('school_id', new DefaultValuePipe(undefined)) school_id?: number,
-    @Query('session_id', new DefaultValuePipe(undefined)) session_id?: number,
-    @Query('class_id', new DefaultValuePipe(undefined)) class_id?: number,
-    @Query('is_active', new DefaultValuePipe(undefined)) is_active?: boolean,
+    @Query('school_id', new DefaultValuePipe(undefined)) school_id?: string,
+    @Query('session_id', new DefaultValuePipe(undefined)) session_id?: string,
+    @Query('class_id', new DefaultValuePipe(undefined)) class_id?: string,
+    // @Query('is_active', new DefaultValuePipe(undefined), ParseBoolPipe) is_active?: boolean,
   ): Promise<PaginatedResponseDto<FeeStructureResponseDto>> {
     return this.feeStructuresService.findAll(
       paginationDto,
       school_id,
       session_id,
       class_id,
-      is_active,
+      // is_active,
     );
   }
 
@@ -130,8 +131,9 @@ export class FeeStructuresController {
   })
   @ApiParam({ 
     name: 'id', 
-    description: 'Fee structure ID',
-    type: Number 
+    description: 'Fee structure ID (UUID)',
+    type: String,
+    example: '123e4567-e89b-12d3-a456-426614174000'
   })
   @ApiOkResponse({ 
     description: 'Fee structure retrieved successfully',
@@ -142,7 +144,7 @@ export class FeeStructuresController {
     description: 'Fee structure not found' 
   })
   async findOne(
-    @Param('id', ParseIntPipe) id: number
+    @Param('id', ParseUUIDPipe) id: string
   ): Promise<FeeStructureResponseDto> {
     return this.feeStructuresService.findOne(id);
   }
@@ -154,8 +156,8 @@ export class FeeStructuresController {
   })
   @ApiParam({ 
     name: 'id', 
-    description: 'Fee structure ID',
-    type: Number 
+    description: 'Fee structure ID (UUID)',
+    type: String
   })
   @ApiOkResponse({ 
     description: 'Fee structure updated successfully',
@@ -170,7 +172,7 @@ export class FeeStructuresController {
     description: 'Invalid update data' 
   })
   async update(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() updateFeeStructureDto: UpdateFeeStructureDto
   ): Promise<FeeStructureResponseDto> {
     return this.feeStructuresService.update(id, updateFeeStructureDto);
@@ -183,8 +185,8 @@ export class FeeStructuresController {
   })
   @ApiParam({ 
     name: 'id', 
-    description: 'Fee structure ID',
-    type: Number 
+    description: 'Fee structure ID (UUID)',
+    type: String
   })
   @ApiNoContentResponse({ 
     description: 'Fee structure deleted successfully' 
@@ -194,7 +196,7 @@ export class FeeStructuresController {
     description: 'Fee structure not found' 
   })
   async remove(
-    @Param('id', ParseIntPipe) id: number
+    @Param('id', ParseUUIDPipe) id: string
   ): Promise<void> {
     return this.feeStructuresService.remove(id);
   }
@@ -206,22 +208,22 @@ export class FeeStructuresController {
   })
   @ApiParam({ 
     name: 'school_id', 
-    description: 'School ID',
-    type: Number 
+    description: 'School ID (UUID)',
+    type: String
   })
   @ApiQuery({ 
     name: 'session_id', 
     required: false, 
-    type: Number,
-    description: 'Filter by academic session' 
+    type: String,
+    description: 'Filter by academic session (UUID)' 
   })
   @ApiOkResponse({ 
     description: 'Fee structures retrieved successfully',
     type: [FeeStructureResponseDto]
   })
   async findBySchool(
-    @Param('school_id', ParseIntPipe) school_id: number,
-    @Query('session_id') session_id?: number,
+    @Param('school_id', ParseUUIDPipe) school_id: string,
+    @Query('session_id', new DefaultValuePipe(undefined), ParseUUIDPipe) session_id?: string,
   ): Promise<FeeStructureResponseDto[]> {
     const filter: any = { school_id };
     if (session_id) {
@@ -238,22 +240,22 @@ export class FeeStructuresController {
   })
   @ApiParam({ 
     name: 'class_id', 
-    description: 'Class ID',
-    type: Number 
+    description: 'Class ID (UUID)',
+    type: String
   })
   @ApiQuery({ 
     name: 'session_id', 
     required: false, 
-    type: Number,
-    description: 'Filter by academic session' 
+    type: String,
+    description: 'Filter by academic session (UUID)' 
   })
   @ApiOkResponse({ 
     description: 'Active fee structures retrieved successfully',
     type: [FeeStructureResponseDto]
   })
   async findActiveByClass(
-    @Param('class_id', ParseIntPipe) class_id: number,
-    @Query('session_id') session_id?: number,
+    @Param('class_id', ParseUUIDPipe) class_id: string,
+    @Query('session_id', new DefaultValuePipe(undefined), ParseUUIDPipe) session_id?: string,
   ): Promise<FeeStructureResponseDto[]> {
     const filter: any = { 
       class_id, 
@@ -274,16 +276,35 @@ export class FeeStructuresController {
   })
   @ApiParam({ 
     name: 'id', 
-    description: 'Fee structure ID',
-    type: Number 
+    description: 'Fee structure ID (UUID)',
+    type: String
   })
   @ApiOkResponse({ 
     description: 'Status toggled successfully',
     type: FeeStructureResponseDto 
   })
   async toggleStatus(
-    @Param('id', ParseIntPipe) id: number
+    @Param('id', ParseUUIDPipe) id: string
   ): Promise<FeeStructureResponseDto> {
     return this.feeStructuresService.toggleStatus(id);
+  }
+
+  @Get(':id/details')
+  @ApiOperation({ 
+    summary: 'Get fee structure with complete details',
+    description: 'Retrieves a fee structure with all related details (school, session, class)'
+  })
+  @ApiParam({ 
+    name: 'id', 
+    description: 'Fee structure ID (UUID)',
+    type: String
+  })
+  @ApiOkResponse({ 
+    description: 'Fee structure details retrieved successfully'
+  })
+  async getFeeStructureDetails(
+    @Param('id', ParseUUIDPipe) id: string
+  ): Promise<any> {
+    return this.feeStructuresService.getFeeStructureDetails(id);
   }
 }

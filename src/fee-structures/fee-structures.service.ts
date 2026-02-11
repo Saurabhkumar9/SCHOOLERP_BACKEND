@@ -2,7 +2,7 @@ import {
   Injectable, 
   NotFoundException, 
   BadRequestException,
-  InternalServerErrorException 
+  InternalServerErrorException
 } from '@nestjs/common';
 import { FeeStructuresRepository } from './fee-structures.repository';
 import { CreateFeeStructureDto } from './dto/create-fee-structure.dto';
@@ -10,10 +10,13 @@ import { UpdateFeeStructureDto } from './dto/update-fee-structure.dto';
 import { FeeStructureResponseDto } from './dto/fee-structure-response.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { PaginatedResponseDto } from '../common/dto/paginated-response.dto';
+import { FeeStructure } from './entity/fee-structure.entity';
 
 @Injectable()
 export class FeeStructuresService {
-  constructor(private readonly feeStructuresRepository: FeeStructuresRepository) {}
+  constructor(
+    private readonly feeStructuresRepository: FeeStructuresRepository,
+  ) {}
 
   private validateFeeStructure(createFeeStructureDto: CreateFeeStructureDto | UpdateFeeStructureDto): void {
     // Validate total amount matches sum of components
@@ -21,7 +24,6 @@ export class FeeStructuresService {
       const componentsSum = createFeeStructureDto.components.reduce(
         (sum, component) => sum + component.amount, 0
       );
-
       
       if (Math.abs(componentsSum - createFeeStructureDto.total_amount!) > 0.01) {
         throw new BadRequestException(
@@ -41,6 +43,8 @@ export class FeeStructuresService {
           'Sum of all installment percentages must equal 100'
         );
       }
+
+   
     }
   }
 
@@ -48,22 +52,22 @@ export class FeeStructuresService {
     try {
       this.validateFeeStructure(createFeeStructureDto);
 
-      // Check if fee structure already exists for this class and session
+      // Check if active fee structure already exists for this class and session
       const exists = await this.feeStructuresRepository.existsByClassAndSession(
         createFeeStructureDto.class_id,
         createFeeStructureDto.session_id
       );
 
-      if (exists) {
+      if (exists && createFeeStructureDto.is_active !== false) {
         throw new BadRequestException(
-          'A fee structure already exists for this class and session'
+          'An active fee structure already exists for this class and session'
         );
       }
 
       const feeStructure = await this.feeStructuresRepository.create(createFeeStructureDto);
       return this.mapToResponseDto(feeStructure);
     } catch (error) {
-      if (error instanceof BadRequestException) {
+      if (error instanceof BadRequestException || error instanceof NotFoundException) {
         throw error;
       }
       throw new InternalServerErrorException('Failed to create fee structure');
@@ -72,15 +76,15 @@ export class FeeStructuresService {
 
   async findAll(
     paginationDto: PaginationDto,
-    school_id?: number,
-    session_id?: number,
-    class_id?: number,
+    school_id?: string,
+    session_id?: string,
+    class_id?: string,
     is_active?: boolean,
   ): Promise<PaginatedResponseDto<FeeStructureResponseDto>> {
     try {
       const { data, total } = await this.feeStructuresRepository.findAll(
-        paginationDto.page,
-        paginationDto.limit,
+        paginationDto.page || 1,
+        paginationDto.limit || 10,
         paginationDto.search,
         school_id,
         session_id,
@@ -88,14 +92,14 @@ export class FeeStructuresService {
         is_active,
       );
 
-      const totalPages = Math.ceil(total / paginationDto.limit!);
-      const hasNext = paginationDto.page! < totalPages;
-      const hasPrevious = paginationDto.page! > 1;
+      const totalPages = Math.ceil(total / (paginationDto.limit || 10));
+      const hasNext = (paginationDto.page || 1) < totalPages;
+      const hasPrevious = (paginationDto.page || 1) > 1;
 
       return {
         data: data.map(item => this.mapToResponseDto(item)),
-        page: paginationDto.page!,
-        limit: paginationDto.limit!,
+        page: paginationDto.page || 1,
+        limit: paginationDto.limit || 10,
         total,
         totalPages,
         hasNext,
@@ -106,7 +110,7 @@ export class FeeStructuresService {
     }
   }
 
-  async findOne(id: number): Promise<FeeStructureResponseDto> {
+  async findOne(id: string): Promise<FeeStructureResponseDto> {
     try {
       const feeStructure = await this.feeStructuresRepository.findOne(id);
       
@@ -123,7 +127,7 @@ export class FeeStructuresService {
     }
   }
 
-  async update(id: number, updateFeeStructureDto: UpdateFeeStructureDto): Promise<FeeStructureResponseDto> {
+  async update(id: string, updateFeeStructureDto: UpdateFeeStructureDto): Promise<FeeStructureResponseDto> {
     try {
       // Check if fee structure exists
       const existing = await this.feeStructuresRepository.findOne(id);
@@ -144,7 +148,8 @@ export class FeeStructuresService {
       }
 
       // Check for duplicate if class_id or session_id is being updated
-      if (updateFeeStructureDto.class_id || updateFeeStructureDto.session_id) {
+      if ((updateFeeStructureDto.class_id || updateFeeStructureDto.session_id) && 
+          updateFeeStructureDto.is_active !== false) {
         const classId = updateFeeStructureDto.class_id || existing.class_id;
         const sessionId = updateFeeStructureDto.session_id || existing.session_id;
         
@@ -156,7 +161,7 @@ export class FeeStructuresService {
 
         if (exists) {
           throw new BadRequestException(
-            'Another fee structure already exists for this class and session'
+            'Another active fee structure already exists for this class and session'
           );
         }
       }
@@ -175,7 +180,7 @@ export class FeeStructuresService {
     }
   }
 
-  async remove(id: number): Promise<void> {
+  async remove(id: string): Promise<void> {
     try {
       const exists = await this.feeStructuresRepository.findOne(id);
       if (!exists) {
@@ -191,7 +196,7 @@ export class FeeStructuresService {
     }
   }
 
-  async findByFilter(filter: any): Promise<FeeStructureResponseDto[]> {
+  async findByFilter(filter: Partial<FeeStructure>): Promise<FeeStructureResponseDto[]> {
     try {
       const feeStructures = await this.feeStructuresRepository.findByFilter(filter);
       return feeStructures.map(item => this.mapToResponseDto(item));
@@ -200,7 +205,7 @@ export class FeeStructuresService {
     }
   }
 
-  async findByIds(ids: number[]): Promise<FeeStructureResponseDto[]> {
+  async findByIds(ids: string[]): Promise<FeeStructureResponseDto[]> {
     try {
       const feeStructures = await this.feeStructuresRepository.findByIds(ids);
       return feeStructures.map(item => this.mapToResponseDto(item));
@@ -209,7 +214,7 @@ export class FeeStructuresService {
     }
   }
 
-  async toggleStatus(id: number): Promise<FeeStructureResponseDto> {
+  async toggleStatus(id: string): Promise<FeeStructureResponseDto> {
     try {
       const feeStructure = await this.feeStructuresRepository.toggleStatus(id);
       if (!feeStructure) {
@@ -225,7 +230,45 @@ export class FeeStructuresService {
     }
   }
 
-  private mapToResponseDto(feeStructure: any): FeeStructureResponseDto {
+  async getFeeStructureDetails(id: string): Promise<any> {
+    try {
+      const feeStructure = await this.feeStructuresRepository.getFeeStructureWithDetails(id);
+      
+      if (!feeStructure) {
+        throw new NotFoundException(`Fee structure with ID ${id} not found`);
+      }
+      
+      return {
+        ...this.mapToResponseDto(feeStructure),
+        school_details: feeStructure.school ? {
+          id: feeStructure.school.id,
+          name: feeStructure.school.name,
+          code: feeStructure.school.code,
+        } : null,
+        session_details: feeStructure.academic_session ? {
+          id: feeStructure.academic_session.id,
+          name: feeStructure.academic_session.name,
+          code: feeStructure.academic_session.code,
+          // start_date: feeStructure.academic_session.start_date,
+          // end_date: feeStructure.academic_session.end_date,
+        } : null,
+        class_details: feeStructure.class ? {
+          id: feeStructure.class.id,
+          name: feeStructure.class.name,
+          // code: feeStructure.class.code,
+          // grade_level: feeStructure.class.grade_level,
+          // section: feeStructure.class.section,
+        } : null,
+      };
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      throw new InternalServerErrorException('Failed to fetch fee structure details');
+    }
+  }
+
+  private mapToResponseDto(feeStructure: FeeStructure): FeeStructureResponseDto {
     return {
       id: feeStructure.id,
       school_id: feeStructure.school_id,

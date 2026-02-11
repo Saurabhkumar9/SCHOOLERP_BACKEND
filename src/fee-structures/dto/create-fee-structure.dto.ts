@@ -11,8 +11,14 @@ import {
   IsNotEmpty, 
   Min, 
   Max,
-  IsDateString
+  IsDateString,
+  IsUUID,
+  Validate
 } from 'class-validator';
+import { IsEntityExists } from '../../common/validators/is-entity-exists.validator';
+import { School } from '../../school/entity/school.entity';
+import { AcademicSession } from '../../academic/entity/academic-session.entity';
+import { ClassEntity } from '../../class/entity/class.entity';
 
 export class FeeComponentDto {
   @ApiProperty({ description: 'Name of the fee component', example: 'Tuition Fee' })
@@ -49,22 +55,43 @@ export class DueDateDto {
 }
 
 export class CreateFeeStructureDto {
-  @ApiProperty({ description: 'School ID', example: 1 })
-  @IsInt()
-  school_id: number;
+  @ApiProperty({ 
+    description: 'School ID', 
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    format: 'uuid'
+  })
+  @IsUUID()
+  @Validate(IsEntityExists, [School, 'id'], {
+    message: 'School does not exist'
+  })
+  school_id: string;
 
-  @ApiProperty({ description: 'Academic session ID', example: 1 })
-  @IsInt()
-  session_id: number;
+  @ApiProperty({ 
+    description: 'Academic session ID', 
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    format: 'uuid'
+  })
+  @IsUUID()
+  @Validate(IsEntityExists, [AcademicSession, 'id'], {
+    message: 'Academic session does not exist'
+  })
+  session_id: string;
 
   @ApiProperty({ description: 'Name of the fee structure', example: 'Grade 10 Annual Fees 2024' })
   @IsString()
   @IsNotEmpty()
   name: string;
 
-  @ApiProperty({ description: 'Class ID', example: 1 })
-  @IsInt()
-  class_id: number;
+  @ApiProperty({ 
+    description: 'Class ID', 
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    format: 'uuid'
+  })
+  @IsUUID()
+  @Validate(IsEntityExists, [ClassEntity, 'id'], {
+    message: 'Class does not exist'
+  })
+  class_id: string;
 
   @ApiProperty({ 
     type: [FeeComponentDto],

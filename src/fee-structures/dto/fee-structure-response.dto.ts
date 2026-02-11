@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class FeeComponentResponseDto {
   @ApiProperty()
@@ -7,7 +7,7 @@ export class FeeComponentResponseDto {
   @ApiProperty()
   amount: number;
 
-  @ApiProperty({ required: false })
+  @ApiPropertyOptional()
   description?: string;
 }
 
@@ -22,21 +22,66 @@ export class DueDateResponseDto {
   percentage: number;
 }
 
-export class FeeStructureResponseDto {
-  @ApiProperty()
-  id: number;
-
-  @ApiProperty()
-  school_id: number;
-
-  @ApiProperty()
-  session_id: number;
+export class SchoolInfoDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
 
   @ApiProperty()
   name: string;
 
   @ApiProperty()
-  class_id: number;
+  code: string;
+}
+
+export class SessionInfoDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty()
+  name: string;
+
+  @ApiProperty()
+  code: string;
+
+  @ApiProperty()
+  start_date: Date;
+
+  @ApiProperty()
+  end_date: Date;
+}
+
+export class ClassInfoDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty()
+  name: string;
+
+  @ApiProperty()
+  code: string;
+
+  @ApiPropertyOptional()
+  grade_level?: number;
+
+  @ApiPropertyOptional()
+  section?: string;
+}
+
+export class FeeStructureResponseDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({ format: 'uuid' })
+  school_id: string;
+
+  @ApiProperty({ format: 'uuid' })
+  session_id: string;
+
+  @ApiProperty()
+  name: string;
+
+  @ApiProperty({ format: 'uuid' })
+  class_id: string;
 
   @ApiProperty({ type: [FeeComponentResponseDto] })
   components: FeeComponentResponseDto[];
@@ -67,4 +112,14 @@ export class FeeStructureResponseDto {
 
   @ApiProperty()
   updated_at: Date;
+
+  // Optional relations
+  @ApiPropertyOptional({ type: SchoolInfoDto })
+  school?: SchoolInfoDto;
+
+  @ApiPropertyOptional({ type: SessionInfoDto })
+  academic_session?: SessionInfoDto;
+
+  @ApiPropertyOptional({ type: ClassInfoDto })
+  class?: ClassInfoDto;
 }

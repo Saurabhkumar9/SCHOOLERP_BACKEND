@@ -1,8 +1,8 @@
 // src/academic/entity/academic-session.entity.ts
-import { Entity, Column, PrimaryGeneratedColumn, CreateDateColumn, UpdateDateColumn, ManyToOne, JoinColumn } from 'typeorm';
+import { Entity, Column, PrimaryGeneratedColumn, CreateDateColumn, UpdateDateColumn, ManyToOne, JoinColumn,OneToMany } from 'typeorm';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { School } from '../../school/entity/school.entity';
-
+import { FeeStructure } from '../../fee-structures/entity/fee-structure.entity';
 @Entity('academic_sessions')
 export class AcademicSession {
   @ApiProperty({ description: 'Unique identifier for the academic session', example: '123e4567-e89b-12d3-a456-426614174002' })
@@ -13,6 +13,9 @@ export class AcademicSession {
   @ManyToOne(() => School)
   @JoinColumn({ name: 'school_id' })
   school: School;
+
+  @OneToMany(() => FeeStructure, feeStructure => feeStructure.academic_session)
+  fee_structures: FeeStructure[];
 
   @ApiProperty({ description: 'School ID', example: '123e4567-e89b-12d3-a456-426614174000' })
   @Column({ name: 'school_id' })
