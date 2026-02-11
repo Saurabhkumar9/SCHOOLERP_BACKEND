@@ -9,6 +9,7 @@ import {
 } from 'typeorm';
 import { User } from '../../user/entities/user.entity';
 import { ClassEntity } from '../../class/entity/class.entity';
+import { FeeStructure } from '../../fee-structures/entity/fee-structure.entity';
 
 @Entity('schools')
 export class School {
@@ -97,6 +98,9 @@ export class School {
   // Academic structure
   @OneToMany(() => ClassEntity, (cls) => cls.school)
   classes: ClassEntity[];
+
+  @OneToMany(() => FeeStructure, feeStructure => feeStructure.school)
+  fee_structures: FeeStructure[];
 
   @CreateDateColumn()
   createdAt: Date;
