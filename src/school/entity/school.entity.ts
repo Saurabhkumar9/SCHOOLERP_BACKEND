@@ -10,6 +10,9 @@ import {
 import { User } from '../../user/entities/user.entity';
 import { ClassEntity } from '../../class/entity/class.entity';
 import { FeeStructure } from '../../fee-structures/entity/fee-structure.entity';
+import { Teacher } from '../../teacher/entities/teacher.entity';
+import { Student } from '../../student/entities/student.entity';
+import { Attendance } from '../../attendance/entities/attendance.entity';
 
 @Entity('schools')
 export class School {
@@ -101,6 +104,16 @@ export class School {
 
   @OneToMany(() => FeeStructure, feeStructure => feeStructure.school)
   fee_structures: FeeStructure[];
+  
+  @OneToMany(() => Attendance, (attendance) => attendance.student)
+  attendance: Attendance[];
+
+
+  @OneToMany(() => Teacher, (teacher) => teacher.school)
+  teachers: Teacher[];
+
+   @OneToMany(() => Student, (student) => student.school)
+  students: Student[];
 
   @CreateDateColumn()
   createdAt: Date;
