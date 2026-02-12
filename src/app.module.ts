@@ -13,6 +13,11 @@ import { AcademicSessionController } from './academic/academic.controller';
 import { AcademicModule } from './academic/academic.module';
 import { FeeStructuresModule } from './fee-structures/fee-structures.module';
 import { FeeStructuresService } from './fee-structures/fee-structures.service';
+import { TeacherModule } from './teacher/teacher.module';
+import { StudentModule } from './student/student.module';
+import { AttendanceModule } from './attendance/attendance.module';
+
+
 
 
 
@@ -43,6 +48,11 @@ import { FeeStructuresService } from './fee-structures/fee-structures.service';
     ClassModule,
     AcademicModule,
     FeeStructuresModule,
+    TeacherModule,
+    StudentModule,
+    AttendanceModule,
+    
+    
    
 
   ],
