@@ -1,5 +1,5 @@
-import { Injectable, Logger, Inject } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config'; //  Add ConfigService
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
 import { EmailTemplates } from './email-templates';
 
@@ -8,38 +8,28 @@ export class EmailService {
   private readonly logger = new Logger(EmailService.name);
   private transporter: nodemailer.Transporter;
 
-  constructor(
-    private configService: ConfigService, // Inject ConfigService
-  ) {
+  constructor(private configService: ConfigService) {
     this.initializeTransporter();
   }
 
   private initializeTransporter(): void {
-    const host = this.configService.get<string>('EMAIL_HOST');
     const user = this.configService.get<string>('EMAIL_USER');
     const pass = this.configService.get<string>('EMAIL_PASS');
 
-    //  Validation
-    if (!host || !user || !pass) {
+    if (!user || !pass) {
       this.logger.error('Email configuration missing!');
       throw new Error('Email configuration is incomplete');
     }
 
-    this.transporter = nodemailer.createTransport({
-      host,
-      port: this.configService.get<number>('EMAIL_PORT', 465),
-      secure: this.configService.get<boolean>('EMAIL_SECURE', true),
-      auth: {
-        user,
-        pass,
-      },
-      // Additional options for better reliability
-      pool: true,
-      maxConnections: 5,
-      maxMessages: 100,
-    });
+    // ✅ Hostinger SMTP hardcoded (since you don't want to use host/port in env)
+  this.transporter = nodemailer.createTransport({
+  service: 'gmail',
+  auth: {
+    user,
+    pass,
+  },
+});
 
-    // Verify connection on startup
     this.verifyConnection();
   }
 
@@ -49,7 +39,6 @@ export class EmailService {
       this.logger.log('Email transporter verified successfully');
     } catch (error) {
       this.logger.error('Email transporter verification failed:', error);
-      // Don't throw, might be temporary issue
     }
   }
 
@@ -87,10 +76,10 @@ export class EmailService {
 
   private async sendEmail(mailOptions: nodemailer.SendMailOptions): Promise<boolean> {
     try {
-      const from = this.configService.get<string>('EMAIL_FROM', 'noreply@example.com');
-      
+      const from = this.configService.get<string>('EMAIL_USER');
+
       const info = await this.transporter.sendMail({
-        from,
+        from: `EVE <${from}>`,
         ...mailOptions,
       });
 
@@ -98,17 +87,11 @@ export class EmailService {
       return true;
     } catch (error) {
       this.logger.error(`Failed to send email to ${mailOptions.to}:`, error);
-      // ✅ Return false instead of throwing, caller can decide
       return false;
     }
   }
 
-  // ✅ Utility method to check if email service is configured
   isConfigured(): boolean {
-    try {
-      return !!this.transporter;
-    } catch {
-      return false;
-    }
+    return !!this.transporter;
   }
 }
