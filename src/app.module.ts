@@ -16,31 +16,28 @@ import { FeeStructuresService } from './fee-structures/fee-structures.service';
 import { TeacherModule } from './teacher/teacher.module';
 import { StudentModule } from './student/student.module';
 import { AttendanceModule } from './attendance/attendance.module';
-// import 'dotenv/config';
-
-
-
-
 
 @Module({
   imports: [
+    // 1. Load environment variables
     ConfigModule.forRoot({
-      isGlobal: true,
+      isGlobal: true, // Makes ConfigService available everywhere
+      envFilePath: '.env', // Specify the .env file path
     }),
 
-
-    // PostgreSQL (Supabase) Connection
+    // 2. Configure database connection (BEST FOR BEGINNERS)
     TypeOrmModule.forRoot({
-      type: 'postgres',
-      url: 'postgresql://postgres:qCLhqDzldqUTW6jj@db.zybrezhypfdnhfaoaypo.supabase.co:5432/postgres',
-      autoLoadEntities: true,
-      synchronize: true,  //this line allow not create nest js to create
-      ssl: {
-        rejectUnauthorized: false,
-      },
-      logging: true,
-    }),
+  type: 'postgres',
+  url: process.env.DATABASE_URL,
+  autoLoadEntities: true,
+  synchronize: true,
+  ssl: {
+    rejectUnauthorized: false,
+  },
+  logging: true,
+}),
 
+    // Your existing modules
     AuthModule,
     UsersModule,
     OtpModule,
@@ -52,12 +49,13 @@ import { AttendanceModule } from './attendance/attendance.module';
     TeacherModule,
     StudentModule,
     AttendanceModule,
-    
-    
-   
-
   ],
   controllers: [SchoolController, ClassController, AcademicSessionController],
   providers: [FeeStructuresService],
 })
-export class AppModule { }
+export class AppModule {
+  // Optional: Add constructor to log when module initializes
+  constructor() {
+    console.log('🚀 AppModule initialized');
+  }
+}
