@@ -21,7 +21,7 @@ import { AttendanceModule } from './attendance/attendance.module';
 
 
 
-console.log(process.env.DATABASE_URL)
+// console.log(process.env.DATABASE_URL)
 
 @Module({
   imports: [
@@ -33,7 +33,7 @@ console.log(process.env.DATABASE_URL)
     // PostgreSQL (Supabase) Connection
     TypeOrmModule.forRoot({
       type: 'postgres',
-      url: process.env.DATABASE_URL,
+      url: 'postgresql://postgres:qCLhqDzldqUTW6jj@db.zybrezhypfdnhfaoaypo.supabase.co:5432/postgres',
       autoLoadEntities: true,
       synchronize: true,  //this line allow not create nest js to create
       ssl: {
