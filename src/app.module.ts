@@ -16,10 +16,12 @@ import { FeeStructuresService } from './fee-structures/fee-structures.service';
 import { TeacherModule } from './teacher/teacher.module';
 import { StudentModule } from './student/student.module';
 import { AttendanceModule } from './attendance/attendance.module';
+// import 'dotenv/config';
 
 
 
 
+console.log(process.env.DATABASE_URL)
 
 @Module({
   imports: [
