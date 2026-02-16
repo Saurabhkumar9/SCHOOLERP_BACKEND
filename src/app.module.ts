@@ -21,7 +21,6 @@ import { AttendanceModule } from './attendance/attendance.module';
 
 
 
-// console.log(process.env.DATABASE_URL)
 
 @Module({
   imports: [
