@@ -26,6 +26,7 @@ export class AuthController {
   @Post('register')
   @UsePipes(new ValidationPipe({ whitelist: true }))
   async register(@Body() registerDto: RegisterDto) {
+    console.log('registerDto',registerDto)
     return this.authService.register(registerDto);
   }
 

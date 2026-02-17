@@ -26,6 +26,8 @@ export class AuthService {
 
   async register(registerDto: RegisterDto) { 
 
+    console.log(registerDto)
+
     
     const { email, name } = registerDto;
     const emailLower = email.toLowerCase().trim();

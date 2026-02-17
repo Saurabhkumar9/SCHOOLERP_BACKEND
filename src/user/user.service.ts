@@ -41,7 +41,7 @@ export class UsersService {
       ...createUserDto,
       email: emailLower,
       password: hashedPassword,
-      role: createUserDto.role || 'EXPERT',
+      role: createUserDto.role || 'Admin',
       isEmailVerified: false,
       profileCompleted: false,
       isActive: true,
