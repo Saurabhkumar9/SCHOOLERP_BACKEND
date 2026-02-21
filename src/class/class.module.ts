@@ -1,14 +1,13 @@
-// src/class/class.module.ts
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ClassController } from './class.controller';
+import { ClassService } from './class.service';
 import { ClassEntity } from './entity/class.entity';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([ClassEntity]),
-  ],
-  exports: [
-    TypeOrmModule, // Export to make ClassEntity repository available in other modules
-  ],
+  imports: [TypeOrmModule.forFeature([ClassEntity])],
+  controllers: [ClassController],
+  providers: [ClassService],
+  exports: [ClassService],
 })
 export class ClassModule {}

@@ -115,6 +115,7 @@ export class School {
    @OneToMany(() => Student, (student) => student.school)
   students: Student[];
 
+
   @CreateDateColumn()
   createdAt: Date;
 

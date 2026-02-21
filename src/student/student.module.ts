@@ -6,9 +6,7 @@ import { Student } from './entities/student.entity';
 import { School } from '../school/entity/school.entity';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([Student, School]),
-  ],
+  imports: [TypeOrmModule.forFeature([Student, School])],
   controllers: [StudentController],
   providers: [StudentService],
   exports: [StudentService],

@@ -3,9 +3,10 @@ import {
   NotFoundException,
   ConflictException,
   BadRequestException,
+  InternalServerErrorException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, ILike, Between } from 'typeorm';
+import { Repository, ILike, In } from 'typeorm';
 import { Student } from './entities/student.entity';
 import { CreateStudentDto } from './dto/create-student.dto';
 import { UpdateStudentDto } from './dto/update-student.dto';
@@ -21,77 +22,67 @@ export class StudentService {
   ) {}
 
   async create(createStudentDto: CreateStudentDto) {
-    // Verify school exists
-    const school = await this.schoolRepository.findOne({
-      where: { id: createStudentDto.school_id }
-    });
+    try {
+      // Verify school exists
+      const school = await this.schoolRepository.findOne({
+        where: { id: createStudentDto.school_id }
+      });
 
-    if (!school) {
-      throw new NotFoundException('School not found');
-    }
-
-    // Check for existing student with same admission number in the school
-    const existingAdmission = await this.studentRepository.findOne({
-      where: {
-        school_id: createStudentDto.school_id,
-        admission_number: createStudentDto.admission_number
+      if (!school) {
+        throw new NotFoundException('School not found');
       }
-    });
 
-    if (existingAdmission) {
-      throw new ConflictException('Student with this admission number already exists in the school');
-    }
-
-    // Check for existing email in the school if provided
-    if (createStudentDto.email) {
-      const existingEmail = await this.studentRepository.findOne({
+      // Check for existing student with same admission number
+      const existingAdmission = await this.studentRepository.findOne({
         where: {
           school_id: createStudentDto.school_id,
-          email: createStudentDto.email
+          admission_number: createStudentDto.admission_number
         }
       });
 
-      if (existingEmail) {
-        throw new ConflictException('Student with this email already exists in the school');
+      if (existingAdmission) {
+        throw new ConflictException('Student with this admission number already exists');
       }
-    }
 
-    // Check for existing phone in the school if provided
-    if (createStudentDto.phone) {
-      const existingPhone = await this.studentRepository.findOne({
-        where: {
-          school_id: createStudentDto.school_id,
-          phone: createStudentDto.phone
+      // Check for existing email if provided
+      if (createStudentDto.email) {
+        const existingEmail = await this.studentRepository.findOne({
+          where: {
+            school_id: createStudentDto.school_id,
+            email: createStudentDto.email
+          }
+        });
+
+        if (existingEmail) {
+          throw new ConflictException('Student with this email already exists');
         }
-      });
-
-      if (existingPhone) {
-        throw new ConflictException('Student with this phone number already exists in the school');
       }
-    }
 
-    // Calculate age from date of birth if not provided
-    if (!createStudentDto.age && createStudentDto.date_of_birth) {
-      const birthDate = new Date(createStudentDto.date_of_birth);
-      const today = new Date();
-      let age = today.getFullYear() - birthDate.getFullYear();
-      const monthDiff = today.getMonth() - birthDate.getMonth();
-      if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
-        age--;
+      // Check for existing phone if provided
+      if (createStudentDto.phone) {
+        const existingPhone = await this.studentRepository.findOne({
+          where: {
+            school_id: createStudentDto.school_id,
+            phone: createStudentDto.phone
+          }
+        });
+
+        if (existingPhone) {
+          throw new ConflictException('Student with this phone number already exists');
+        }
       }
-      createStudentDto.age = age;
+
+      // Create student (password will be hashed by entity hook)
+      const student = this.studentRepository.create(createStudentDto);
+      const savedStudent = await this.studentRepository.save(student);
+
+      return this.findOne(savedStudent.id, savedStudent.school_id);
+    } catch (error) {
+      if (error instanceof NotFoundException || error instanceof ConflictException) {
+        throw error;
+      }
+      throw new InternalServerErrorException('Failed to create student');
     }
-
-    // Create student
-    const student = this.studentRepository.create({
-      ...createStudentDto,
-      school_id: createStudentDto.school_id,
-    });
-
-    const savedStudent = await this.studentRepository.save(student);
-    
-    // Return with school relation
-    return this.findOne(savedStudent._id, savedStudent.school_id);
   }
 
   async findAll(
@@ -104,281 +95,263 @@ export class StudentService {
       section?: string;
       status?: string;
       gender?: string;
-      isAlumni?: boolean;
     }
   ) {
-    const { page, limit, search, className, section, status, gender, isAlumni } = options;
-    const skip = (page - 1) * limit;
+    try {
+      const { page, limit, search, className, section, status, gender } = options;
+      const skip = (page - 1) * limit;
 
-    const whereConditions: any = { 
-      school_id: schoolId,
-      is_alumni: isAlumni ?? false 
-    };
+      const whereConditions: any = { school_id: schoolId };
 
-    if (search) {
-      whereConditions['name'] = ILike(`%${search}%`);
+      if (search) {
+        whereConditions['name'] = ILike(`%${search}%`);
+      }
+
+      if (className) {
+        whereConditions['current_class'] = className;
+      }
+
+      if (section) {
+        whereConditions['section'] = section;
+      }
+
+      if (status) {
+        whereConditions['status'] = status;
+      }
+
+      if (gender) {
+        whereConditions['gender'] = gender;
+      }
+
+      const [students, total] = await this.studentRepository.findAndCount({
+        where: whereConditions,
+        relations: ['school'],
+        skip,
+        take: limit,
+        order: { 
+          current_class: 'ASC', 
+          section: 'ASC', 
+          roll_number: 'ASC', 
+          name: 'ASC' 
+        },
+      });
+
+      // Remove passwords from response
+      const studentsWithoutPassword = students.map(student => {
+        const { password, ...result } = student;
+        return result;
+      });
+
+      return {
+        data: studentsWithoutPassword,
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      };
+    } catch (error) {
+      throw new InternalServerErrorException('Failed to fetch students');
     }
-
-    if (className) {
-      whereConditions['current_class'] = className;
-    }
-
-    if (section) {
-      whereConditions['section'] = section;
-    }
-
-    if (status) {
-      whereConditions['status'] = status;
-    }
-
-    if (gender) {
-      whereConditions['gender'] = gender;
-    }
-
-    const [students, total] = await this.studentRepository.findAndCount({
-      where: whereConditions,
-      relations: ['school'],
-      skip,
-      take: limit,
-      order: { current_class: 'ASC', roll_number: 'ASC', name: 'ASC' },
-    });
-
-    return {
-      data: students,
-      total,
-      page,
-      limit,
-      totalPages: Math.ceil(total / limit),
-    };
   }
 
   async findOne(id: string, schoolId: string) {
-    const student = await this.studentRepository.findOne({
-      where: { _id: id, school_id: schoolId },
-      relations: ['school'],
-    });
+    try {
+      const student = await this.studentRepository.findOne({
+        where: { id, school_id: schoolId },
+        relations: ['school'],
+      });
 
-    if (!student) {
-      throw new NotFoundException('Student not found');
+      if (!student) {
+        throw new NotFoundException('Student not found');
+      }
+
+      // Remove password from response
+      const { password, ...result } = student;
+      return result;
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      throw new InternalServerErrorException('Failed to fetch student');
     }
-
-    return student;
   }
 
   async update(id: string, updateStudentDto: UpdateStudentDto) {
-    const student = await this.studentRepository.findOne({
-      where: { _id: id }
-    });
-
-    if (!student) {
-      throw new NotFoundException('Student not found');
-    }
-
-    // Check for conflicts if admission number is being updated
-    if (updateStudentDto.admission_number && updateStudentDto.admission_number !== student.admission_number) {
-      const existing = await this.studentRepository.findOne({
-        where: {
-          school_id: student.school_id,
-          admission_number: updateStudentDto.admission_number
-        }
+    try {
+      const student = await this.studentRepository.findOne({
+        where: { id }
       });
-      if (existing) {
-        throw new ConflictException('Student with this admission number already exists in the school');
-      }
-    }
 
-    // Check for conflicts if email is being updated
-    if (updateStudentDto.email && updateStudentDto.email !== student.email) {
-      const existing = await this.studentRepository.findOne({
-        where: {
-          school_id: student.school_id,
-          email: updateStudentDto.email
+      if (!student) {
+        throw new NotFoundException('Student not found');
+      }
+
+      // Check for conflicts if admission number is being updated
+      if (updateStudentDto.admission_number && 
+          updateStudentDto.admission_number !== student.admission_number) {
+        const existing = await this.studentRepository.findOne({
+          where: {
+            school_id: student.school_id,
+            admission_number: updateStudentDto.admission_number
+          }
+        });
+        if (existing) {
+          throw new ConflictException('Student with this admission number already exists');
         }
-      });
-      if (existing) {
-        throw new ConflictException('Student with this email already exists in the school');
       }
-    }
 
-    // Check for conflicts if phone is being updated
-    if (updateStudentDto.phone && updateStudentDto.phone !== student.phone) {
-      const existing = await this.studentRepository.findOne({
-        where: {
-          school_id: student.school_id,
-          phone: updateStudentDto.phone
+      // Check for conflicts if email is being updated
+      if (updateStudentDto.email && updateStudentDto.email !== student.email) {
+        const existing = await this.studentRepository.findOne({
+          where: {
+            school_id: student.school_id,
+            email: updateStudentDto.email
+          }
+        });
+        if (existing) {
+          throw new ConflictException('Student with this email already exists');
         }
-      });
-      if (existing) {
-        throw new ConflictException('Student with this phone number already exists in the school');
       }
-    }
 
-    // Recalculate age if date of birth is updated
-    if (updateStudentDto.date_of_birth) {
-      const birthDate = new Date(updateStudentDto.date_of_birth);
-      const today = new Date();
-      let age = today.getFullYear() - birthDate.getFullYear();
-      const monthDiff = today.getMonth() - birthDate.getMonth();
-      if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
-        age--;
+      // Check for conflicts if phone is being updated
+      if (updateStudentDto.phone && updateStudentDto.phone !== student.phone) {
+        const existing = await this.studentRepository.findOne({
+          where: {
+            school_id: student.school_id,
+            phone: updateStudentDto.phone
+          }
+        });
+        if (existing) {
+          throw new ConflictException('Student with this phone number already exists');
+        }
       }
-      updateStudentDto.age = age;
+
+      // Update student
+      Object.assign(student, updateStudentDto);
+      const updatedStudent = await this.studentRepository.save(student);
+
+      return this.findOne(updatedStudent.id, updatedStudent.school_id);
+    } catch (error) {
+      if (error instanceof NotFoundException || error instanceof ConflictException) {
+        throw error;
+      }
+      throw new InternalServerErrorException('Failed to update student');
     }
-
-    // Update student
-    Object.assign(student, updateStudentDto);
-    await this.studentRepository.save(student);
-
-    return this.findOne(student._id, student.school_id);
   }
 
-  async remove(id: string, schoolId: string, leavingReason?: string, leavingDate?: Date) {
-    const student = await this.findOne(id, schoolId);
-    
-    // Soft delete - mark as transferred
-    student.status = 'transferred';
-    student.is_alumni = false;
-    student.leaving_reason = leavingReason || 'Transferred to another school';
-    student.leaving_date = leavingDate || new Date();
-    
-    await this.studentRepository.save(student);
+  async remove(id: string, schoolId: string) {
+    try {
+      const student = await this.findOne(id, schoolId);
+      
+      // Soft delete - mark as transferred
+      await this.studentRepository.update(id, { status: 'transferred' });
 
-    return { 
-      message: 'Student marked as transferred successfully',
-      student 
-    };
+      return { 
+        success: true,
+        message: 'Student marked as transferred successfully' 
+      };
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      throw new InternalServerErrorException('Failed to delete student');
+    }
   }
 
-  async promote(id: string, schoolId: string, newClass: string, newSection?: string, newRollNumber?: string) {
-    const student = await this.findOne(id, schoolId);
-    
-    // Update student with new class details
-    student.current_class = newClass;
-    if (newSection) student.section = newSection;
-    if (newRollNumber) student.roll_number = newRollNumber;
-    student.is_promoted = true;
-    
-    await this.studentRepository.save(student);
+  async updateStatus(id: string, schoolId: string, status: string) {
+    try {
+      const validStatuses = ['active', 'inactive', 'suspended', 'transferred', 'graduated'];
+      if (!validStatuses.includes(status)) {
+        throw new BadRequestException('Invalid status value');
+      }
 
-    return this.findOne(id, schoolId);
-  }
+      const student = await this.findOne(id, schoolId);
+      
+      await this.studentRepository.update(id, { status });
 
-  async graduate(id: string, schoolId: string, graduationDate?: Date) {
-    const student = await this.findOne(id, schoolId);
-    
-    student.status = 'graduated';
-    student.is_alumni = true;
-    student.leaving_date = graduationDate || new Date();
-    student.leaving_reason = 'Graduated from school';
-    
-    await this.studentRepository.save(student);
-
-    return this.findOne(id, schoolId);
+      return this.findOne(id, schoolId);
+    } catch (error) {
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
+        throw error;
+      }
+      throw new InternalServerErrorException('Failed to update student status');
+    }
   }
 
   async getStudentsByClass(schoolId: string, className: string, section?: string) {
-    const whereConditions: any = {
-      school_id: schoolId,
-      current_class: className,
-      status: 'active',
-      is_alumni: false
-    };
+    try {
+      const whereConditions: any = {
+        school_id: schoolId,
+        current_class: className,
+        status: 'active'
+      };
 
-    if (section) {
-      whereConditions.section = section;
+      if (section) {
+        whereConditions.section = section;
+      }
+
+      const students = await this.studentRepository.find({
+        where: whereConditions,
+        relations: ['school'],
+        order: { roll_number: 'ASC', name: 'ASC' },
+      });
+
+      // Remove passwords from response
+      return students.map(student => {
+        const { password, ...result } = student;
+        return result;
+      });
+    } catch (error) {
+      throw new InternalServerErrorException('Failed to fetch students by class');
     }
-
-    const students = await this.studentRepository.find({
-      where: whereConditions,
-      relations: ['school'],
-      order: { roll_number: 'ASC', name: 'ASC' },
-    });
-
-    return students;
   }
 
   async getStudentStats(schoolId: string) {
-    // Verify school exists
-    const school = await this.schoolRepository.findOne({
-      where: { id: schoolId }
-    });
+    try {
+      const [
+        totalStudents,
+        activeStudents,
+        genderStats,
+        classStats,
+      ] = await Promise.all([
+        this.studentRepository.count({ where: { school_id: schoolId } }),
+        this.studentRepository.count({ where: { school_id: schoolId, status: 'active' } }),
+        this.studentRepository
+          .createQueryBuilder('student')
+          .select('student.gender', 'gender')
+          .addSelect('COUNT(*)', 'count')
+          .where('student.school_id = :schoolId', { schoolId })
+          .groupBy('student.gender')
+          .getRawMany(),
+        this.studentRepository
+          .createQueryBuilder('student')
+          .select('student.current_class', 'class')
+          .addSelect('COUNT(*)', 'count')
+          .where('student.school_id = :schoolId', { schoolId })
+          .groupBy('student.current_class')
+          .orderBy('student.current_class', 'ASC')
+          .getRawMany(),
+      ]);
 
-    if (!school) {
-      throw new NotFoundException('School not found');
+      const genderDistribution = genderStats.reduce((acc, curr) => {
+        acc[curr.gender] = parseInt(curr.count);
+        return acc;
+      }, {});
+
+      const classDistribution = classStats.reduce((acc, curr) => {
+        acc[curr.class] = parseInt(curr.count);
+        return acc;
+      }, {});
+
+      return {
+        totalStudents,
+        activeStudents,
+        inactiveStudents: totalStudents - activeStudents,
+        genderDistribution,
+        classDistribution,
+      };
+    } catch (error) {
+      throw new InternalServerErrorException('Failed to fetch student statistics');
     }
-
-    const [
-      totalStudents,
-      activeStudents,
-      alumniCount,
-      genderStats,
-      classStats,
-      ageStats,
-      avgAge
-    ] = await Promise.all([
-      this.studentRepository.count({ where: { school_id: schoolId, is_alumni: false } }),
-      this.studentRepository.count({ where: { school_id: schoolId, status: 'active', is_alumni: false } }),
-      this.studentRepository.count({ where: { school_id: schoolId, is_alumni: true } }),
-      this.studentRepository
-        .createQueryBuilder('student')
-        .select('student.gender', 'gender')
-        .addSelect('COUNT(*)', 'count')
-        .where('student.school_id = :schoolId', { schoolId })
-        .andWhere('student.is_alumni = false')
-        .groupBy('student.gender')
-        .getRawMany(),
-      this.studentRepository
-        .createQueryBuilder('student')
-        .select('student.current_class', 'class')
-        .addSelect('COUNT(*)', 'count')
-        .where('student.school_id = :schoolId', { schoolId })
-        .andWhere('student.is_alumni = false')
-        .groupBy('student.current_class')
-        .orderBy('student.current_class', 'ASC')
-        .getRawMany(),
-      this.studentRepository
-        .createQueryBuilder('student')
-        .select('student.age', 'age')
-        .addSelect('COUNT(*)', 'count')
-        .where('student.school_id = :schoolId', { schoolId })
-        .andWhere('student.is_alumni = false')
-        .andWhere('student.age IS NOT NULL')
-        .groupBy('student.age')
-        .orderBy('student.age', 'ASC')
-        .getRawMany(),
-      this.studentRepository
-        .createQueryBuilder('student')
-        .select('AVG(student.age)', 'avg')
-        .where('student.school_id = :schoolId', { schoolId })
-        .andWhere('student.is_alumni = false')
-        .andWhere('student.age IS NOT NULL')
-        .getRawOne(),
-    ]);
-
-    const genderDistribution = genderStats.reduce((acc, curr) => {
-      acc[curr.gender] = parseInt(curr.count);
-      return acc;
-    }, {});
-
-    const classDistribution = classStats.reduce((acc, curr) => {
-      acc[curr.class] = parseInt(curr.count);
-      return acc;
-    }, {});
-
-    const ageDistribution = ageStats.reduce((acc, curr) => {
-      acc[curr.age] = parseInt(curr.count);
-      return acc;
-    }, {});
-
-    return {
-      totalStudents,
-      activeStudents,
-      alumniCount,
-      inactiveStudents: totalStudents - activeStudents,
-      genderDistribution,
-      classDistribution,
-      ageDistribution,
-      averageAge: avgAge?.avg ? parseFloat(avgAge.avg).toFixed(1) : null,
-    };
   }
 }

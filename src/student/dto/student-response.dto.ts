@@ -1,155 +1,64 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-
-export class SchoolBasicInfo {
-  @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000' })
-  id: string;
-
-  @ApiProperty({ example: 'Greenwood International School' })
-  name: string;
-
-  @ApiProperty({ example: 'GIS' })
-  code: string;
-}
+import { ApiProperty } from '@nestjs/swagger';
+import { Exclude } from 'class-transformer';
 
 export class StudentResponseDto {
-  @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000' })
-  _id: string;
+  @ApiProperty()
+  id: string;
 
-  @ApiProperty({ type: SchoolBasicInfo })
-  school: SchoolBasicInfo;
+  @ApiProperty()
+  school_id: string;
 
-  @ApiProperty({ example: 'ADM-2024-001' })
+  @ApiProperty()
   admission_number: string;
 
-  @ApiProperty({ example: 'John Smith' })
+  @ApiProperty()
   name: string;
 
-  @ApiPropertyOptional({ example: 'john.smith@student.edu' })
-  email?: string;
-
-  @ApiPropertyOptional({ example: '+1234567890' })
-  phone?: string;
-
-  @ApiProperty({ example: '2010-05-20' })
+  @ApiProperty()
   date_of_birth: Date;
 
-  @ApiProperty({ example: 'male' })
+  @ApiProperty()
   gender: string;
 
-  @ApiPropertyOptional({ example: 'O+' })
-  blood_group?: string;
+  @ApiProperty()
+  email: string;
 
-  @ApiPropertyOptional({ example: '123 Main St, City, State' })
-  address?: string;
+  @ApiProperty()
+  phone: string;
 
-  @ApiPropertyOptional({ example: 'New York' })
-  city?: string;
+  @ApiProperty()
+  father_name: string;
 
-  @ApiPropertyOptional({ example: 'NY' })
-  state?: string;
+  @ApiProperty()
+  mother_name: string;
 
-  @ApiPropertyOptional({ example: 'USA' })
-  country?: string;
+  @ApiProperty()
+  address: string;
 
-  @ApiPropertyOptional({ example: '10001' })
-  pincode?: string;
-
-  @ApiPropertyOptional({ example: 'Robert Smith' })
-  father_name?: string;
-
-  @ApiPropertyOptional({ example: '+1234567891' })
-  father_phone?: string;
-
-  @ApiPropertyOptional({ example: 'robert.smith@parent.com' })
-  father_email?: string;
-
-  @ApiPropertyOptional({ example: 'Engineer' })
-  father_occupation?: string;
-
-  @ApiPropertyOptional({ example: 'Sarah Smith' })
-  mother_name?: string;
-
-  @ApiPropertyOptional({ example: '+1234567892' })
-  mother_phone?: string;
-
-  @ApiPropertyOptional({ example: 'sarah.smith@parent.com' })
-  mother_email?: string;
-
-  @ApiPropertyOptional({ example: 'Teacher' })
-  mother_occupation?: string;
-
-  @ApiPropertyOptional({ example: 'Michael Johnson' })
-  guardian_name?: string;
-
-  @ApiPropertyOptional({ example: '+1234567893' })
-  guardian_phone?: string;
-
-  @ApiPropertyOptional({ example: 'guardian@parent.com' })
-  guardian_email?: string;
-
-  @ApiPropertyOptional({ example: 'Uncle' })
-  guardian_relation?: string;
-
-  @ApiPropertyOptional({ example: 'Greenwood Elementary' })
-  previous_school?: string;
-
-  @ApiPropertyOptional({ example: 'Grade 5' })
-  previous_qualification?: string;
-
-  @ApiProperty({ example: '2024-01-15' })
-  admission_date: Date;
-
-  @ApiProperty({ example: '6-A' })
+  @ApiProperty()
   current_class: string;
 
-  @ApiPropertyOptional({ example: 'A' })
-  section?: string;
+  @ApiProperty()
+  section: string;
 
-  @ApiPropertyOptional({ example: '101' })
-  roll_number?: string;
+  @ApiProperty()
+  roll_number: string;
 
-  @ApiPropertyOptional({ example: '550e8400-e29b-41d4-a716-446655440000' })
-  batch_id?: string;
+  @ApiProperty()
+  admission_date: Date;
 
-  @ApiPropertyOptional({ example: 14 })
-  age?: number;
-
-  @ApiPropertyOptional({
-    example: {
-      birthCertificate: { url: 'https://...', uploadedAt: '2024-01-15' }
-    }
-  })
-  documents?: Record<string, any>;
-
-  @ApiPropertyOptional({ example: 'https://storage.example.com/student-photos/123.jpg' })
-  student_photo_url?: string;
-
-  @ApiProperty({ example: 'active' })
+  @ApiProperty()
   status: string;
 
-  @ApiPropertyOptional({ example: 'Family relocated to another city' })
-  leaving_reason?: string;
-
-  @ApiPropertyOptional({ example: '2024-12-20' })
-  leaving_date?: Date;
-
-  @ApiProperty({ example: false })
-  is_alumni: boolean;
-
-  @ApiProperty({ example: false })
-  is_promoted: boolean;
-
-  @ApiPropertyOptional({ example: 'Excellent in mathematics, needs improvement in English' })
-  notes?: string;
-
-  @ApiPropertyOptional({
-    example: { extracurricular: ['football', 'debate'], medicalConditions: ['asthma'] }
-  })
-  metadata?: Record<string, any>;
-
-  @ApiProperty({ example: '2024-01-15T10:30:00Z' })
+  @ApiProperty()
   created_at: Date;
 
-  @ApiProperty({ example: '2024-01-15T10:30:00Z' })
+  @ApiProperty()
   updated_at: Date;
+
+  @ApiProperty()
+  school?: any;
+
+  @Exclude()
+  password: string;
 }

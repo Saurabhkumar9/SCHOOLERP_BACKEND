@@ -12,12 +12,14 @@ async function bootstrap() {
     isGlobal: true,
   });
 
-  app.useGlobalPipes(
+ app.useGlobalPipes(
   new ValidationPipe({
     whitelist: true,
+    transform: true,
     forbidNonWhitelisted: true,
   }),
 );
+
 
 
   app.enableCors();

@@ -2,10 +2,10 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
-  BadRequestException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, Like, Between, ILike } from 'typeorm';
+import { Repository, ILike } from 'typeorm';
 import { Teacher } from './entities/teacher.entity';
 import { CreateTeacherDto } from './dto/create-teacher.dto';
 import { UpdateTeacherDto } from './dto/update-teacher.dto';
@@ -84,22 +84,17 @@ export class TeacherService {
       page: number;
       limit: number;
       search?: string;
-      department?: string;
       status?: string;
       gender?: string;
     }
   ) {
-    const { page, limit, search, department, status, gender } = options;
+    const { page, limit, search, status, gender } = options;
     const skip = (page - 1) * limit;
 
     const whereConditions: any = { school_id: schoolId };
 
     if (search) {
       whereConditions['name'] = ILike(`%${search}%`);
-    }
-
-    if (department) {
-      whereConditions['department'] = department;
     }
 
     if (status) {
@@ -210,66 +205,5 @@ export class TeacherService {
     await this.teacherRepository.save(teacher);
 
     return this.findOne(id, schoolId);
-  }
-
-  async getTeacherStats(schoolId: string) {
-    // Verify school exists
-    const school = await this.schoolRepository.findOne({
-      where: { id: schoolId }
-    });
-
-    if (!school) {
-      throw new NotFoundException('School not found');
-    }
-
-    const [
-      totalTeachers,
-      activeTeachers,
-      genderStats,
-      departmentStats,
-      avgExperience
-    ] = await Promise.all([
-      this.teacherRepository.count({ where: { school_id: schoolId } }),
-      this.teacherRepository.count({ where: { school_id: schoolId, status: 'active' } }),
-      this.teacherRepository
-        .createQueryBuilder('teacher')
-        .select('teacher.gender', 'gender')
-        .addSelect('COUNT(*)', 'count')
-        .where('teacher.school_id = :schoolId', { schoolId })
-        .groupBy('teacher.gender')
-        .getRawMany(),
-      this.teacherRepository
-        .createQueryBuilder('teacher')
-        .select('teacher.department', 'department')
-        .addSelect('COUNT(*)', 'count')
-        .where('teacher.school_id = :schoolId', { schoolId })
-        .andWhere('teacher.department IS NOT NULL')
-        .groupBy('teacher.department')
-        .getRawMany(),
-      this.teacherRepository
-        .createQueryBuilder('teacher')
-        .select('AVG(teacher.experience_years)', 'avg')
-        .where('teacher.school_id = :schoolId', { schoolId })
-        .getRawOne(),
-    ]);
-
-    const genderDistribution = genderStats.reduce((acc, curr) => {
-      acc[curr.gender] = parseInt(curr.count);
-      return acc;
-    }, {});
-
-    const departmentDistribution = departmentStats.reduce((acc, curr) => {
-      acc[curr.department] = parseInt(curr.count);
-      return acc;
-    }, {});
-
-    return {
-      totalTeachers,
-      activeTeachers,
-      inactiveTeachers: totalTeachers - activeTeachers,
-      genderDistribution,
-      departmentDistribution,
-      averageExperience: parseFloat(avgExperience?.avg || 0).toFixed(1),
-    };
   }
 }

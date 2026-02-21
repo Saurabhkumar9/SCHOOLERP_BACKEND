@@ -78,12 +78,9 @@ export class AttendanceService {
     }
 
     // Verify all students exist
-    const existingStudents = await this.studentRepository.find({
-      where: { _id: In(toMarkIds) },
-      select: ['_id'],
-    });
+    const existingStudents = await this.studentRepository.find();
 
-    const existingStudentIds = existingStudents.map(s => s._id);
+    const existingStudentIds = existingStudents.map(s => s.id);
     const nonExistentIds = toMarkIds.filter(id => !existingStudentIds.includes(id));
 
     if (nonExistentIds.length > 0) {
@@ -197,7 +194,7 @@ export class AttendanceService {
 
     // Find student
     const student = await this.studentRepository.findOne({
-      where: { _id: student_id },
+      where: { id: student_id },
     });
 
     if (!student) {
@@ -249,7 +246,7 @@ export class AttendanceService {
 
     // Transform student data
     const studentInfo = {
-      _id: student._id,
+      _id: student.id,
       name: student.name,
       admission_number: student.admission_number,
       current_class: student.current_class,
@@ -308,7 +305,7 @@ export class AttendanceService {
         school_id: schoolId,
         current_class: className,
         status: 'active',
-        is_alumni: false,
+        
       },
     });
 
